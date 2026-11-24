@@ -1,0 +1,6 @@
+streamlit>=1.67  # theme options and widgets used here need 1.67+
+pandas
+requests
+psycopg[binary]>=3.2  # Supabase (Postgres); only used when DATABASE_URL is set
+tzdata
+pytest

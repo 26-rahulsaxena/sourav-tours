@@ -1,0 +1,33 @@
+[client]
+# Hide the page list in the sidebar, so customers do not see a link to the staff page.
+# Staff open the dashboard directly at /staff.
+showSidebarNavigation = false
+
+# Same look as the website (website/style.css): Inter for text, Plus Jakarta Sans for headings,
+# website blues, rounded cards and pill buttons. One light theme only, like the website: the staff
+# pages put white cards on a blue sky (staff_ui.py), and those cards need dark text to be readable.
+[theme]
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+baseRadius = "1rem"
+buttonRadius = "full"
+showWidgetBorder = true
+showSidebarBorder = false
+metricValueFontWeight = 700
+primaryColor = "#1D4ED8"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EFF6FF"
+textColor = "#0B1B3F"
+borderColor = "#DBEAFE"
+linkColor = "#1D4ED8"
+dataframeHeaderBackgroundColor = "#EFF6FF"
+dataframeHeaderTextColor = "#1E3A8A"
+
+# Sidebar (customer chat page) = the website's blue sky; white text keeps 4.5:1 contrast on it.
+[theme.sidebar]
+backgroundColor = "#1E3A8A"
+secondaryBackgroundColor = "#1E40AF"
+textColor = "#FFFFFF"
+borderColor = "#3B5BC4"
+primaryColor = "#93C5FD"
+linkColor = "#BFDBFE"
