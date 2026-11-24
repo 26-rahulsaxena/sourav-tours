@@ -1,6 +1,6 @@
 // Chat widget: opens the Streamlit chatbot (app.py) inside a panel.
-// Change CHAT_BASE to the deployed Streamlit app address when the app goes online.
-const CHAT_BASE = "http://localhost:8501/";
+// CHAT_BASE = the live Streamlit app. To test with the app running on this laptop, use "http://localhost:8501/".
+const CHAT_BASE = "https://sourav-tours.streamlit.app/";
 // embed=true hides Streamlit's own menu; light_theme matches this website;
 // widget=1 tells app.py to hide its title and the staff login button.
 const CHAT_PARAMS = { embed: "true", embed_options: "light_theme", widget: "1" };
