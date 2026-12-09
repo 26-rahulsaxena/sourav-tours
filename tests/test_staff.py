@@ -173,7 +173,7 @@ def _page(tmp_path, monkeypatch):
 
 
 def test_H12_staff_page_blocked_without_passcode(tmp_path, monkeypatch):
-    monkeypatch.delenv("STAFF_PASSCODE", raising=False)
+    monkeypatch.delenv("STAFF_PASSCODES", raising=False)
     app = _page(tmp_path, monkeypatch).run()
     assert app.text_input[0].label == "Passcode"
     back = app.get("link_button")[0].proto  # login card links back to the live website
@@ -185,7 +185,7 @@ def test_H12_staff_page_blocked_without_passcode(tmp_path, monkeypatch):
 
 
 def test_staff_page_with_passcode_shows_case(tmp_path, monkeypatch):
-    monkeypatch.setenv("STAFF_PASSCODE", "demo123")
+    monkeypatch.setenv("STAFF_PASSCODES", '{"Staff A": "demo123", "Staff B": "b-pass"}')
     app = _page(tmp_path, monkeypatch)
     import core.db
     from core.db import get_conn, init_db
@@ -198,9 +198,15 @@ def test_staff_page_with_passcode_shows_case(tmp_path, monkeypatch):
     app.text_input[0].set_value("wrong")
     app.button[0].click().run()
     assert app.error
+    app.selectbox[0].set_value("Staff B")  # Staff A's passcode does not open Staff B's login
+    app.text_input[0].set_value("demo123")
+    app.button[0].click().run()
+    assert app.error and not app.dataframe
+    app.selectbox[0].set_value("Staff A")
     app.text_input[0].set_value("demo123")
     app.button[0].click().run()
     assert not app.exception
+    assert app.session_state["staff_name"] == "Staff A"
     assert app.dataframe[0].value["Reference"].tolist() == ["STS-0001"]
 
     app.text_area[0].set_value("Hello, we have your enquiry.")
@@ -209,3 +215,25 @@ def test_staff_page_with_passcode_shows_case(tmp_path, monkeypatch):
     assert "Reply sent." in [s.value for s in app.success]
     staff_msgs = c.execute("SELECT text FROM messages WHERE sender='staff'").fetchall()
     assert [m[0] for m in staff_msgs] == ["Hello, we have your enquiry."]
+
+
+def test_each_staff_member_has_their_own_passcode(monkeypatch):
+    from common import passcode_ok
+    monkeypatch.setenv("STAFF_PASSCODES", '{"Staff A": "a-pass", "Staff B": "b-pass", "Virender Yadav": ""}')
+    assert passcode_ok("Staff A", "a-pass") and passcode_ok("Staff B", "b-pass")
+    assert not passcode_ok("Staff A", "b-pass")        # someone else's passcode
+    assert not passcode_ok("Virender Yadav", "")      # empty passcode = locked
+    assert not passcode_ok("Nobody", "a-pass")         # name not in the list
+    monkeypatch.setenv("STAFF_PASSCODES", "not json")
+    assert not passcode_ok("Staff A", "a-pass")        # broken setting = nobody gets in
+
+
+def test_passcodes_table_from_secrets_becomes_json(monkeypatch):
+    import streamlit as st
+    from common import load_settings, passcode_ok
+    import os
+    env = {k: v for k, v in os.environ.items() if k != "STAFF_PASSCODES"}
+    monkeypatch.setattr(os, "environ", env)  # a copy, so load_settings() leaves nothing behind
+    monkeypatch.setattr(st, "secrets",{"staff": {"passcodes": {"Staff A": "a-pass"}}})
+    load_settings()
+    assert passcode_ok("Staff A", "a-pass")

@@ -1,4 +1,4 @@
-"""Staff summary page (/summary): case numbers and chat feedback. Needs the staff passcode first.
+"""Staff summary page (/summary): case numbers and chat feedback. Needs a staff login first.
 Same website look as the dashboard (staff_ui.py)."""
 
 import streamlit as st
@@ -12,13 +12,13 @@ st.set_page_config(page_title="Staff summary", page_icon=":material/monitoring:"
 conn = start()
 ui.apply_style()
 
-if not st.session_state.get("staff_ok"):
+if not st.session_state.get("staff_name"):
     _, mid, _ = st.columns([1, 1.1, 1])
     with mid:
         st.space("large")
         with ui.card("locked"):
             st.title("Staff summary")
-            st.warning("Please open the staff dashboard at /staff and enter the passcode first.")
+            st.warning("Please open the staff dashboard at /staff and log in with your passcode first.")
     st.stop()
 
 tools = ui.nav_bar("Staff summary")

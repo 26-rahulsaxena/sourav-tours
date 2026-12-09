@@ -1,4 +1,4 @@
-"""Staff dashboard: KPIs, inbox and case view. Protected by a passcode. Open at /staff.
+"""Staff dashboard: KPIs, inbox and case view. Each staff member logs in with their own passcode. Open at /staff.
 Looks like the website: white cards on a blue sky (see staff_ui.py)."""
 
 import pandas as pd
@@ -25,40 +25,39 @@ PAYMENT_BADGE = {"Due": "gray", "Paid": "green", "Refund due": "orange", "Refund
 WEBSITE = "https://26-rahulsaxena.github.io/sourav-tours-site/"  # the live website (GitHub Pages)
 
 # ---------- Passcode ----------
-if not ss.get("staff_ok"):
+if not ss.get("staff_name"):
     _, mid, _ = st.columns([1, 1.1, 1])
     with mid:
         st.space("large")
         with ui.card("login"):
             st.badge("Staff only", icon=":material/lock:", color="primary")
             st.title("Staff dashboard")
-            st.caption("Sourav Tours & Travels · enter the staff passcode to open the inbox.")
+            st.caption("Sourav Tours & Travels · pick your name and enter your own passcode.")
             with st.form("login", border=False):
+                name = st.selectbox("Your name", [s["name"] for s in S.staff_list(conn)])
                 code = st.text_input("Passcode", type="password")
                 if st.form_submit_button("Open dashboard", type="primary", icon=":material/lock_open:",
                                          width="stretch"):
-                    if passcode_ok(code):
-                        ss.staff_ok = True
+                    if passcode_ok(name, code):
+                        ss.staff_name = name
                         st.rerun()
-                    st.error("Wrong passcode, or no passcode has been set for this app.")
+                    st.error("Wrong passcode for this name, or no passcode has been set for you.")
             st.link_button("Back to website", WEBSITE, icon=":material/arrow_back:", type="tertiary")
     st.stop()
 
 # ---------- Top bar ----------
 team = S.staff_list(conn)
-names = [s["name"] for s in team]
+me = next(s for s in team if s["name"] == ss.staff_name)  # who logged in; replies and logs use this name
 tools = ui.nav_bar("Staff dashboard")
 with tools:
-    me_name = st.selectbox("Signed in as", names, key="me_name", width=180, label_visibility="collapsed")
     # switch_page keeps the session (and the passcode login); a plain link would reload and lock it.
     if st.button("Summary", icon=":material/monitoring:"):
         st.switch_page("pages/summary.py")
     if st.button("Customer chat", icon=":material/chat:"):
         st.switch_page("app.py")
     if st.button("Lock", icon=":material/lock:", type="primary"):
-        ss.staff_ok = False
+        del ss.staff_name
         st.rerun()
-me = next(s for s in team if s["name"] == me_name)
 
 # Messages from the last action survive one rerun.
 for kind, text in ss.pop("flash", []):
@@ -259,7 +258,7 @@ with right:
                 run(S.set_status, case_id, status, me["name"], now)
         current = next((i for i, s in enumerate(team) if s["staff_id"] == case["assigned_staff_id"]), None)
         with st.container(horizontal=True, vertical_alignment="bottom"):
-            who = st.selectbox("Assigned to", names, index=current, placeholder="Not assigned")
+            who = st.selectbox("Assigned to", [s["name"] for s in team], index=current, placeholder="Not assigned")
             if st.button("Save", key="save_assign") and who:
                 run(S.assign, case_id, next(s["staff_id"] for s in team if s["name"] == who), me["name"], now)
         if case["type"] == "Query" and st.button("Convert to booking", icon=":material/swap_horiz:"):

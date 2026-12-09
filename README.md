@@ -15,7 +15,8 @@ python -m http.server 8080 -d website   # website at http://localhost:8080 (chat
 
 AI is off by default (offline keyword mode). To switch it on, copy
 `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and fill in the provider details.
-The staff dashboard stays locked until `[staff] passcode` is set in the same file.
+Each staff member logs in with their own passcode from `[staff.passcodes]` in the same file
+(`"Name" = "passcode"`); a name without a passcode cannot log in.
 Email stays off until the `[email]` section is filled (Gmail app password or Hotmail; both shown in the example).
 Staff replies always go to the ticket page; they are emailed only after Send and only if the customer gave an email.
 

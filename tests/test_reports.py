@@ -71,7 +71,7 @@ def _app(tmp_path, monkeypatch, page):
     from core.db import get_conn, init_db
     st.cache_resource.clear()
     monkeypatch.setattr(core.db, "DB_PATH", tmp_path / "test.db")
-    monkeypatch.setenv("STAFF_PASSCODE", "demo123")
+    monkeypatch.setenv("STAFF_PASSCODES", '{"Staff A": "demo123"}')
     c = get_conn()
     init_db(c)
     seed_all(c)
@@ -88,7 +88,7 @@ def test_summary_page_locked_without_passcode(tmp_path, monkeypatch):
 def test_summary_page_with_login(tmp_path, monkeypatch):
     c, app = _app(tmp_path, monkeypatch, "summary.py")
     new_case(c)
-    app.session_state["staff_ok"] = True
+    app.session_state["staff_name"] = "Staff A"
     app.run()
     assert not app.exception
     assert app.metric[0].value == "1"
@@ -97,7 +97,7 @@ def test_summary_page_with_login(tmp_path, monkeypatch):
 def test_staff_page_canned_reply_fills_box_but_sends_nothing(tmp_path, monkeypatch):
     c, app = _app(tmp_path, monkeypatch, "staff.py")
     new_case(c)
-    app.session_state["staff_ok"] = True
+    app.session_state["staff_name"] = "Staff A"
     app.run()
     pick = next(s for s in app.selectbox if s.label == "Canned reply")
     pick.set_value("Payment methods").run()
