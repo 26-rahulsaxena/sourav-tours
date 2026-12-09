@@ -157,9 +157,17 @@ def set_status(conn, case_id, status, staff_name, now):
         _log(conn, case_id, "status", case["status"], status, staff_name, now)
 
 
+def is_proprietor(conn, staff_name):
+    row = conn.execute("SELECT role FROM staff WHERE name = ? AND active = 1", (staff_name,)).fetchone()
+    return row is not None and row["role"] == "proprietor"
+
+
 def assign(conn, case_id, staff_id, staff_name, now):
-    """Assign or reassign. A New case moves to Assigned."""
+    """Assign or reassign. A New case moves to Assigned. Any staff member may assign a case nobody
+    has yet; once a case has an owner, only the proprietor may move it to someone else."""
     case = _case(conn, case_id)
+    if case["assigned_staff_id"] and not is_proprietor(conn, staff_name):
+        raise ActionError("This case is already assigned. Only the proprietor can reassign it.")
     new = conn.execute("SELECT name FROM staff WHERE staff_id = ? AND active = 1", (staff_id,)).fetchone()
     if new is None:
         raise ActionError("Choose an active staff member.")

@@ -218,10 +218,13 @@ with actions:  # everyday actions at the top, so a case can be handled without s
     if st.button("Save", key="save_status"):
         run(S.set_status, case_id, status, me["name"], now)
     current = next((i for i, s in enumerate(team) if s["staff_id"] == case["assigned_staff_id"]), None)
-    who = st.selectbox("Assigned to", [s["name"] for s in team], index=current, placeholder="Not assigned",
-                       width=220)
-    if st.button("Save", key="save_assign") and who:
-        run(S.assign, case_id, next(s["staff_id"] for s in team if s["name"] == who), me["name"], now)
+    if current is None or me["role"] == "proprietor":  # once a case has an owner, only the proprietor moves it
+        who = st.selectbox("Assigned to", [s["name"] for s in team], index=current, placeholder="Not assigned",
+                           width=220)
+        if st.button("Save", key="save_assign") and who:
+            run(S.assign, case_id, next(s["staff_id"] for s in team if s["name"] == who), me["name"], now)
+    else:
+        st.badge(f"Assigned to {team[current]['name']}", icon=":material/assignment_ind:", color="gray")
     if case["type"] == "Query" and st.button("Convert to booking", icon=":material/swap_horiz:"):
         run(S.convert_to_booking, case_id, me["name"], now)
     if case["status"] not in ("Resolved", "Closed") and st.button(

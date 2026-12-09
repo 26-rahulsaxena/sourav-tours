@@ -121,6 +121,7 @@ def test_staff_page_resolve_and_delete_from_case_view(tmp_path, monkeypatch):
     ref = c.execute("SELECT reference FROM cases WHERE case_id = ?", (new_case(c),)).fetchone()[0]
     app.session_state["staff_name"] = "Staff A"
     app.run()
+    assert not any(s.label == "Assigned to" for s in app.selectbox)  # auto-assigned: Staff A cannot move it
     next(b for b in app.button if b.label == "Mark resolved").click().run()
     assert not app.exception
     assert c.execute("SELECT status FROM cases").fetchone()[0] == "Resolved"

@@ -257,3 +257,13 @@ def test_delete_customer_data_removes_case_contact_and_chat(conn):
     assert conn.execute("SELECT 1 FROM cases WHERE case_id = ?", (keep,)).fetchone()  # other cases untouched
     log = conn.execute("SELECT * FROM activity_log WHERE action = 'delete'").fetchone()
     assert log["case_id"] is None and ref in log["new_value"]
+
+
+def test_only_proprietor_reassigns_an_assigned_case(conn):
+    case_id = new_case(conn, now=NIGHT)  # after hours: nobody has it yet
+    a, b = staff_a(conn), conn.execute("SELECT * FROM staff WHERE name = 'Staff B'").fetchone()
+    S.assign(conn, case_id, a["staff_id"], "Staff B", NOW)  # unassigned: any staff may assign
+    with pytest.raises(S.ActionError):
+        S.assign(conn, case_id, b["staff_id"], "Staff A", NOW)  # assigned: staff cannot move it
+    S.assign(conn, case_id, b["staff_id"], "Virender Yadav", NOW)
+    assert conn.execute("SELECT assigned_staff_id FROM cases WHERE case_id = ?", (case_id,)).fetchone()[0] == b["staff_id"]
