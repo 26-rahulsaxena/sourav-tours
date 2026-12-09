@@ -1,5 +1,6 @@
 """Website (website/index.html) must show the same facts as the chatbot's seed data."""
 
+import json
 import re
 from pathlib import Path
 
@@ -113,3 +114,32 @@ def test_chat_js_top_level_names_are_unique():
     # the enquiry bar and the carousel would all stop working.
     names = re.findall(r"^(?:const|let|var|function)\s+(\w+)", JS, flags=re.MULTILINE)
     assert len(names) == len(set(names)), sorted(n for n in names if names.count(n) > 1)
+
+
+def test_fare_estimator_uses_the_fares_table():
+    # The estimator has no rates of its own: chat.js reads them from the table checked above,
+    # and the form stays hidden until chat.js has filled it (so no broken form without JavaScript).
+    assert re.search(r'<form class="estimator" id="estimator"[^>]*hidden>', HTML)
+    assert 'querySelectorAll("tr[data-vehicle]")' in JS
+    assert 'km * Number(estimator.vehicle.value)' in JS
+    assert "Plus tolls, parking, state taxes, driver allowance and applicable GST." in HTML
+    assert base_fare(600, 22) == 13200  # what the page shows for its default Innova Crysta, 600 km
+
+
+def test_hero_globe_is_wired_up():
+    # The globe takes its vehicles from the fares table (no second copy of the rates), opens the
+    # booking form with the clicked vehicle, and stays hidden until the map has loaded.
+    web = Path(__file__).resolve().parent.parent / "website"
+    globe_js = (web / "globe.js").read_text(encoding="utf-8")
+    assert re.search(r'<div class="globe-stage" id="globe-stage" hidden>', HTML)
+    assert 'querySelectorAll("tr[data-vehicle]")' in globe_js
+    assert 'openChat(g, { book: "1", vehicle: v.name })' in globe_js
+    assert globe_js.lstrip().startswith("//") and "(function () {" in globe_js  # names cannot clash with chat.js
+    # External scripts are pinned and checked, and globe.js runs after chat.js (it calls openChat)
+    for lib in ("d3-array@3.2.4", "d3-geo@3.1.1"):
+        assert re.search(rf'<script src="https://cdn\.jsdelivr\.net/npm/{re.escape(lib)}/[^"]+" integrity="sha256-[^"]+" crossorigin="anonymous">', HTML)
+    assert HTML.index('src="chat.js') < HTML.index('src="globe.js')
+    # Map data: India is present and the map is credited
+    world = json.loads((web / "world.json").read_text(encoding="utf-8"))
+    assert any(f["id"] == "IND" for f in world["features"])
+    assert "Natural Earth" in (web / "credits.html").read_text(encoding="utf-8")
