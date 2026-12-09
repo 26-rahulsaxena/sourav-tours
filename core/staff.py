@@ -256,3 +256,19 @@ def set_booking_stage(conn, case_id, stage, staff_name, now):
             # If the pickup payment is already recorded the trip has started, so staff decides.
             conn.execute("UPDATE payments SET status = 'Refund due' WHERE payment_id = ?", (token["payment_id"],))
             _log(conn, case_id, "payment", "Paid", "token Refund due", staff_name, now)
+
+
+def delete_customer_data(conn, case_id, typed_ref, staff_name, now):
+    """Delete a customer's data for good: the case with its contact, payments and history (ON DELETE
+    CASCADE), and the chat with its messages and feedback. Same as the 60-day clean-up, done early on
+    request. Staff must type the case reference to confirm. One log line without personal data stays."""
+    case = _case(conn, case_id)
+    if typed_ref.strip().upper() != case["reference"]:
+        raise ActionError(f"Type {case['reference']} to confirm.")
+    with conn:
+        conn.execute("DELETE FROM cases WHERE case_id = ?", (case_id,))
+        conv = case["conversation_id"]
+        if conv and not conn.execute("SELECT 1 FROM cases WHERE conversation_id = ?", (conv,)).fetchone():
+            conn.execute("DELETE FROM conversations WHERE conversation_id = ?", (conv,))
+        _log(conn, None, "delete", None, f"{case['reference']} customer data deleted", staff_name, now)
+    return f"{case['reference']}: customer data deleted."

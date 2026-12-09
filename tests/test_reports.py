@@ -106,3 +106,29 @@ def test_staff_page_canned_reply_fills_box_but_sends_nothing(tmp_path, monkeypat
     assert c.execute("SELECT count(*) FROM messages WHERE sender='staff'").fetchone()[0] == 0
     next(b for b in app.button if b.label == "Send").click().run()
     assert c.execute("SELECT text FROM messages WHERE sender='staff'").fetchone()[0] == box.value
+
+
+def test_new_cases_by_day(conn):
+    new_case(conn)
+    new_case(conn, booking=False, now=NOW - timedelta(days=2))
+    days = reports.new_cases_by_day(conn, NOW.date(), days=3)
+    assert days == [("2026-11-22", 1), ("2026-11-23", 0), ("2026-11-24", 1)]
+    assert reports.new_cases_by_day(conn, NOW.date() - timedelta(days=5), days=2) == [("2026-11-18", 0), ("2026-11-19", 0)]
+
+
+def test_staff_page_resolve_and_delete_from_case_view(tmp_path, monkeypatch):
+    c, app = _app(tmp_path, monkeypatch, "staff.py")
+    ref = c.execute("SELECT reference FROM cases WHERE case_id = ?", (new_case(c),)).fetchone()[0]
+    app.session_state["staff_name"] = "Staff A"
+    app.run()
+    next(b for b in app.button if b.label == "Mark resolved").click().run()
+    assert not app.exception
+    assert c.execute("SELECT status FROM cases").fetchone()[0] == "Resolved"
+    app.text_input(key=f"delete-{ref}").input("wrong")
+    next(b for b in app.button if b.label == "Delete for good").click().run()
+    assert c.execute("SELECT count(*) FROM cases").fetchone()[0] == 1  # wrong reference: nothing deleted
+    app.text_input(key=f"delete-{ref}").input(ref)
+    next(b for b in app.button if b.label == "Delete for good").click().run()
+    assert not app.exception
+    assert c.execute("SELECT count(*) FROM cases").fetchone()[0] == 0
+    assert c.execute("SELECT count(*) FROM contacts").fetchone()[0] == 0

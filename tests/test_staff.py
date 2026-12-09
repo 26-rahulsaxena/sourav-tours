@@ -242,3 +242,18 @@ def test_no_passcodes_set_means_nobody_gets_in(monkeypatch):
     from common import passcode_ok
     monkeypatch.setattr(st, "secrets", {"staff": {"passcode": "old single passcode"}})
     assert not passcode_ok("Staff A", "old single passcode")
+
+
+def test_delete_customer_data_removes_case_contact_and_chat(conn):
+    keep = new_case(conn)
+    case = conn.execute("SELECT * FROM cases WHERE case_id = ?", (new_case(conn, booking=False),)).fetchone()
+    ref = case["reference"]
+    with pytest.raises(S.ActionError):
+        S.delete_customer_data(conn, case["case_id"], "STS-9999", "Staff A", NOW)
+    assert S.delete_customer_data(conn, case["case_id"], ref.lower(), "Staff A", NOW).startswith(ref)
+    assert not conn.execute("SELECT 1 FROM cases WHERE reference = ?", (ref,)).fetchone()
+    assert not conn.execute("SELECT 1 FROM contacts WHERE case_id = ?", (case["case_id"],)).fetchone()
+    assert not conn.execute("SELECT 1 FROM messages WHERE conversation_id = ?", (case["conversation_id"],)).fetchone()
+    assert conn.execute("SELECT 1 FROM cases WHERE case_id = ?", (keep,)).fetchone()  # other cases untouched
+    log = conn.execute("SELECT * FROM activity_log WHERE action = 'delete'").fetchone()
+    assert log["case_id"] is None and ref in log["new_value"]

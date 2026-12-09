@@ -1,4 +1,4 @@
-"""Website look for the staff pages (dashboard and summary): blue sky with drifting white streaks,
+"""Website look for the staff pages (dashboard and summary): the website's night sky,
 content in white cards, white headings on the sky. Mirrors website/style.css.
 
 CSS is used here because the staff asked for the pages to match the website, which plain theme
@@ -10,24 +10,11 @@ from html import escape
 
 import streamlit as st
 
-# Same streak tile as the website: 1440 wide, each streak ends where it starts, so it loops seamlessly.
-_TILE = ("url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' "
-         "preserveAspectRatio='none' fill='none' stroke='white'%3E"
-         "%3Cpath d='M0 140C360 60 1080 220 1440 140' stroke-width='34' opacity='.09'/%3E"
-         "%3Cpath d='M0 300C480 160 960 440 1440 300' stroke-width='80' opacity='.07'/%3E"
-         "%3Cpath d='M0 470C360 380 1080 560 1440 470' stroke-width='46' opacity='.1'/%3E"
-         "%3Cpath d='M0 620C480 540 960 700 1440 620' stroke-width='110' opacity='.08'/%3E%3C/svg%3E\")")
-
 _CSS = """
 <style>
-/* Sky: dark enough that white text on it keeps 4.5:1 contrast */
-html, body { background: #1E3A8A; }
-.stApp { min-height: 100vh; background: linear-gradient(180deg, #1D4ED8, #1E40AF 55%, #1E3A8A) fixed; isolation: isolate; }
-.stApp::before { content: ""; position: fixed; top: 0; bottom: 0; left: 0; width: calc(100% + 1440px);
-  z-index: -1; pointer-events: none; background: TILE 0 0 / 1440px 900px repeat;
-  animation: staff-sky 90s linear infinite; }
-@keyframes staff-sky { to { transform: translateX(-1440px); } }
-@media (prefers-reduced-motion: reduce) { .stApp::before { animation: none; } }
+/* Night sky like the website (website/site.css .sky-bg): navy from the globe down to blue, no streaks */
+html, body { background: #0A1638; }
+.stApp { min-height: 100vh; background: linear-gradient(180deg, #0A1638 0%, #0F2152 35%, #17307A 70%, #1E3A8A 100%) fixed; }
 .stAppHeader { background: transparent; }
 
 /* White cards, like the website's cards and panels */
@@ -49,7 +36,7 @@ html, body { background: #1E3A8A; }
   font-size: 1.75rem; font-weight: 700; }
 .sx-section h2 em { color: #FDBA74; font-style: normal; }
 </style>
-""".replace("TILE", _TILE)
+"""
 
 
 def apply_style():

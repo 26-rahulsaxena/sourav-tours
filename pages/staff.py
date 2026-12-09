@@ -92,6 +92,43 @@ with st.container(horizontal=True, vertical_alignment="bottom", horizontal_align
                                     label_visibility="collapsed")
 
 
+def bar_chart(df, color, alt, horizontal=False):
+    """One small single-series bar chart with a hover tooltip, in the website's colours."""
+    cat, val = {"type": "category", "inverse": horizontal}, {"type": "value", "minInterval": 1}
+    st.echarts_chart({
+        "tooltip": {"trigger": "axis"},
+        "grid": {"left": 8, "right": 16, "top": 12, "bottom": 8, "containLabel": True},
+        "dataset": {"source": df},
+        "xAxis": val if horizontal else cat, "yAxis": cat if horizontal else val,
+        "series": [{"type": "bar", "itemStyle": {"color": color, "borderRadius": [0, 4, 4, 0] if horizontal else [4, 4, 0, 0]},
+                    "barMaxWidth": 28, "encode": {"x": 1, "y": 0} if horizontal else {"x": 0, "y": 1}}],
+    }, height=220, alt=alt)
+
+
+def kpi_charts(open_rows, now):
+    """Charts under the KPIs: new cases per day, and what the open cases are (status, type)."""
+    days = pd.DataFrame(reports.new_cases_by_day(conn, now.date()), columns=["Day", "New cases"])
+    days["Day"] = pd.to_datetime(days["Day"]).dt.strftime("%d %b")
+    status = pd.DataFrame([(s, sum(r["status"] == s for r in open_rows))
+                           for s in ("New", "Assigned", "In Progress", "Waiting for Customer")],
+                          columns=["Status", "Open cases"])
+    types = pd.Series([r["type"] for r in open_rows], dtype=str).value_counts()
+    types = types.rename_axis("Type").reset_index(name="Open cases")
+    trend, by_status, by_type = st.columns([2, 1.2, 1.2], gap="medium")
+    with trend, ui.card("chart-days", height="stretch"):
+        ui.card_title(":material/bar_chart: New cases, last 14 days")
+        bar_chart(days, "#1D4ED8", f"New cases per day, {days['New cases'].sum()} in the last 14 days")
+    with by_status, ui.card("chart-status", height="stretch"):
+        ui.card_title(":material/radio_button_checked: Open cases by status")
+        bar_chart(status, "#1D4ED8", "Open cases by status", horizontal=True)
+    with by_type, ui.card("chart-type", height="stretch"):
+        ui.card_title(":material/category: Open cases by type")
+        if types.empty:
+            st.caption("No open cases.")
+        else:
+            bar_chart(types, "#C2410C", "Open cases by type", horizontal=True)
+
+
 @st.fragment(run_every="30s")
 def inbox_table():
     if ss.pop("jump", False):
@@ -109,9 +146,10 @@ def inbox_table():
     with ui.card("kpis"):
         for col, (label, value, icon) in zip(st.columns(len(kpis)), kpis):
             col.metric(label, value, icon=icon)
+    kpi_charts(open_rows, now)
     if reminders:
-        st.warning("\n".join(f"- **{ref}**: {text}" for ref, text in reminders),
-                   title=f"{len(reminders)} case(s) need attention", icon=":material/alarm:")
+        with ui.card("reminders"), st.expander(f"{len(reminders)} case(s) need attention", icon=":material/alarm:"):
+            st.markdown("\n".join(f"- **{ref}**: {text}" for ref, text in reminders))
 
     with ui.card("inbox"):
         ui.card_title(f":material/inbox: {view}")
@@ -153,6 +191,7 @@ with head:
         ref = st.selectbox("Open case", refs, index=refs.index(wanted) if wanted in refs else 0,
                            width=200, label_visibility="collapsed")
         badges = st.container(horizontal=True, vertical_alignment="center")
+    actions = st.container(horizontal=True, vertical_alignment="bottom")
 row = conn.execute("SELECT case_id FROM cases WHERE reference = ?", (ref,)).fetchone()
 if row is None:
     st.warning("Case not found.")
@@ -174,6 +213,21 @@ with badges:
         if on:
             st.badge(label, color=color, icon=icon)
 
+with actions:  # everyday actions at the top, so a case can be handled without scrolling
+    status = st.selectbox("Status", S.CASE_STATUSES, index=S.CASE_STATUSES.index(case["status"]), width=220)
+    if st.button("Save", key="save_status"):
+        run(S.set_status, case_id, status, me["name"], now)
+    current = next((i for i, s in enumerate(team) if s["staff_id"] == case["assigned_staff_id"]), None)
+    who = st.selectbox("Assigned to", [s["name"] for s in team], index=current, placeholder="Not assigned",
+                       width=220)
+    if st.button("Save", key="save_assign") and who:
+        run(S.assign, case_id, next(s["staff_id"] for s in team if s["name"] == who), me["name"], now)
+    if case["type"] == "Query" and st.button("Convert to booking", icon=":material/swap_horiz:"):
+        run(S.convert_to_booking, case_id, me["name"], now)
+    if case["status"] not in ("Resolved", "Closed") and st.button(
+            "Mark resolved", type="primary", icon=":material/task_alt:"):
+        run(S.set_status, case_id, "Resolved", me["name"], now, ok="Case resolved.")
+
 left, centre, right = st.columns([1, 2, 1.3], gap="medium")
 
 with left:
@@ -185,24 +239,30 @@ with left:
         if contact["email"]:
             st.markdown(f":material/mail: {contact['email']}")
         st.caption(f"Consent given: {contact['consent_at']}")
-    with ui.card("handoff"):
-        ui.card_title(":material/info: Handoff")
-        st.write(case["handoff_reason"])
-        st.caption(f"Created: {case['created_at']}")
-        if case["duplicate_flag"]:
-            st.caption("This mobile has another open case.")
-        if case["summary"]:
-            st.info(case["summary"], title="Bot summary", icon=":material/smart_toy:")
-    if case["type"] == "Booking":
-        with ui.card("trip"):
-            ui.card_title(":material/directions_car: Trip details")
-            for label, key in (("Destination", "destination"), ("Travel date", "travel_date"),
-                               ("Service", "service_type"), ("Pickup", "pickup_location"),
-                               ("Pickup time", "pickup_time"), ("Return date", "return_date"),
-                               ("Passengers", "passengers"), ("Vehicle", "preferred_vehicle"),
-                               ("Agreed km", "agreed_km")):
-                if case[key]:
-                    st.markdown(f"{label}: **{case[key]}**")
+        with st.expander("Handoff and bot summary", icon=":material/info:"):
+            st.write(case["handoff_reason"])
+            st.caption(f"Created: {case['created_at']}")
+            if case["duplicate_flag"]:
+                st.caption("This mobile has another open case.")
+            if case["summary"]:
+                st.info(case["summary"], title="Bot summary", icon=":material/smart_toy:")
+        if case["type"] == "Booking":
+            with st.expander("Trip details", icon=":material/directions_car:", expanded=True):
+                for label, key in (("Destination", "destination"), ("Travel date", "travel_date"),
+                                   ("Service", "service_type"), ("Pickup", "pickup_location"),
+                                   ("Pickup time", "pickup_time"), ("Return date", "return_date"),
+                                   ("Passengers", "passengers"), ("Vehicle", "preferred_vehicle"),
+                                   ("Agreed km", "agreed_km")):
+                    if case[key]:
+                        st.markdown(f"{label}: **{case[key]}**")
+        with st.popover("Delete customer data", icon=":material/delete:", width="stretch"):
+            st.warning("Deletes this case for good: name, mobile, email, chat, payments and history. "
+                       "This cannot be undone.", icon=":material/warning:")
+            typed = st.text_input(f"Type {ref} to confirm", key=f"delete-{ref}")
+            if st.button("Delete for good", type="primary", icon=":material/delete_forever:"):
+                if typed.strip().upper() == ref:
+                    st.query_params.pop("case", None)  # the case will be gone, so open the next one
+                run(S.delete_customer_data, case_id, typed, me["name"], now)
 
 with centre:
     with ui.card("conversation"):
@@ -250,20 +310,6 @@ with centre:
                     run(reports.add_canned_reply, c_title, c_text, ok="Canned reply saved.")
 
 with right:
-    with ui.card("status"):
-        ui.card_title(":material/assignment_ind: Status and owner")
-        with st.container(horizontal=True, vertical_alignment="bottom"):
-            status = st.selectbox("Status", S.CASE_STATUSES, index=S.CASE_STATUSES.index(case["status"]))
-            if st.button("Save", key="save_status"):
-                run(S.set_status, case_id, status, me["name"], now)
-        current = next((i for i, s in enumerate(team) if s["staff_id"] == case["assigned_staff_id"]), None)
-        with st.container(horizontal=True, vertical_alignment="bottom"):
-            who = st.selectbox("Assigned to", [s["name"] for s in team], index=current, placeholder="Not assigned")
-            if st.button("Save", key="save_assign") and who:
-                run(S.assign, case_id, next(s["staff_id"] for s in team if s["name"] == who), me["name"], now)
-        if case["type"] == "Query" and st.button("Convert to booking", icon=":material/swap_horiz:"):
-            run(S.convert_to_booking, case_id, me["name"], now)
-
     if case["type"] == "Booking":
         with ui.card("booking"):
             ui.card_title(":material/payments: Booking and payments")
@@ -286,14 +332,12 @@ with right:
                     if p["status"] == "Refund due" and st.button("Refunded", key="refund"):
                         run(S.mark_refunded, case_id, me["name"], now)
 
-    with ui.card("notes"):
-        ui.card_title(":material/edit_note: Case notes")
+    with ui.card("notes"), st.expander("Case notes", icon=":material/edit_note:", expanded=bool(case["notes"])):
         notes = st.text_area("Case notes", value=case["notes"] or "", label_visibility="collapsed")
         if st.button("Save notes", icon=":material/save:"):
             run(S.save_booking_details, case_id, notes, me["name"], now)
 
-    with ui.card("history"):
-        ui.card_title(":material/history: Activity history")
+    with ui.card("history"), st.expander("Activity history", icon=":material/history:"):
         with st.container(height=220):
             for entry in log:
                 change = f"{entry['old_value']} → {entry['new_value']}" if entry["old_value"] else entry["new_value"]

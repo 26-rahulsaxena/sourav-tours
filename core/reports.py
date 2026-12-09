@@ -1,6 +1,7 @@
 """Step 7: canned replies, summary metrics and feedback summary (read-only numbers for staff)."""
 
-from datetime import datetime
+from collections import Counter
+from datetime import datetime, timedelta
 
 from core.staff import ActionError
 
@@ -62,3 +63,14 @@ def feedback_summary(conn, limit=10):
     total = up + down
     return {"up": up, "down": down, "up_percent": round(100 * up / total) if total else None,
             "recent_down": recent_down}
+
+
+# ---------- Charts on the staff dashboard ----------
+
+def new_cases_by_day(conn, today, days=14):
+    """New cases per day for the last `days` days up to `today`, oldest first: [(\"YYYY-MM-DD\", count), ...].
+    Days without cases are 0. Grouped in Python so it runs on SQLite and Postgres alike."""
+    start = today - timedelta(days=days - 1)
+    counts = Counter(r[0][:10] for r in conn.execute(
+        "SELECT created_at FROM cases WHERE created_at >= ?", (start.isoformat(),)))
+    return [(d, counts.get(d, 0)) for d in ((start + timedelta(days=i)).isoformat() for i in range(days))]
