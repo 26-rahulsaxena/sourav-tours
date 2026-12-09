@@ -31,7 +31,7 @@ def test_contacts_and_policies_present():
 
 def test_chat_widget_points_to_streamlit_embed():
     assert 'data-open-chat' in HTML and 'id="chat-panel"' in HTML
-    assert re.search(r'const CHAT_BASE = "https?://[^"]+/"', JS)
+    assert re.search(r'const CHAT_BASE = LOCAL \? "http://localhost:8501/" : "https://[^"]+/"', JS)
     assert 'embed: "true"' in JS and 'widget: "1"' in JS
 
 

@@ -26,7 +26,9 @@ Check a Postgres with `TEST_DATABASE_URL=<url> python -m pytest tests/test_postg
 ## Going live (free)
 
 GitHub (code) → Streamlit Community Cloud (app.py; paste secrets.toml text in Secrets) → Supabase (database)
-→ Vercel (website/, Root Directory `website`). Then set `CHAT_BASE` in website/chat.js to the Streamlit app address.
+→ GitHub Pages (website/ files in the public repo `sourav-tours-site`, Pages from branch `main`, folder `/`):
+https://26-rahulsaxena.github.io/sourav-tours-site/. Copy any change in website/ to that repo too.
+`CHAT_BASE` in website/chat.js is the Streamlit app address (on localhost it uses the local app).
 AI: Groq works as `provider = "openai_compatible"`, `base_url = "https://api.groq.com/openai/v1"`.
 
 ## How a message is handled (core/bot.py)

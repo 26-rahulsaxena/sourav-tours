@@ -22,6 +22,7 @@ STATUS_BADGE = {"New": "blue", "Assigned": "violet", "In Progress": "orange",
                 "Waiting for Customer": "yellow", "Resolved": "green", "Closed": "gray"}
 PRIORITY_BADGE = {"High": "red", "Medium": "orange", "Low": "gray"}
 PAYMENT_BADGE = {"Due": "gray", "Paid": "green", "Refund due": "orange", "Refunded": "blue"}
+WEBSITE = "https://26-rahulsaxena.github.io/sourav-tours-site/"  # the live website (GitHub Pages)
 
 # ---------- Passcode ----------
 if not ss.get("staff_ok"):
@@ -40,8 +41,7 @@ if not ss.get("staff_ok"):
                         ss.staff_ok = True
                         st.rerun()
                     st.error("Wrong passcode, or no passcode has been set for this app.")
-            if st.button("Back to customer chat", icon=":material/arrow_back:", type="tertiary"):
-                st.switch_page("app.py")
+            st.link_button("Back to website", WEBSITE, icon=":material/arrow_back:", type="tertiary")
     st.stop()
 
 # ---------- Top bar ----------

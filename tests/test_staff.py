@@ -176,6 +176,8 @@ def test_H12_staff_page_blocked_without_passcode(tmp_path, monkeypatch):
     monkeypatch.delenv("STAFF_PASSCODE", raising=False)
     app = _page(tmp_path, monkeypatch).run()
     assert app.text_input[0].label == "Passcode"
+    back = app.get("link_button")[0].proto  # login card links back to the live website
+    assert back.label == "Back to website" and back.url.endswith("github.io/sourav-tours-site/")
     app.text_input[0].set_value("anything")
     app.button[0].click().run()
     assert "Wrong passcode" in app.error[0].value
