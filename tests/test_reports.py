@@ -71,7 +71,6 @@ def _app(tmp_path, monkeypatch, page):
     from core.db import get_conn, init_db
     st.cache_resource.clear()
     monkeypatch.setattr(core.db, "DB_PATH", tmp_path / "test.db")
-    monkeypatch.setenv("STAFF_PASSCODES", '{"Staff A": "demo123"}')
     c = get_conn()
     init_db(c)
     seed_all(c)

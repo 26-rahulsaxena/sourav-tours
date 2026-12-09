@@ -1,7 +1,6 @@
 """Shared start-up code for the Streamlit pages (chat, staff, and later the ticket page)."""
 
 import hmac
-import json
 import os
 
 import streamlit as st
@@ -13,12 +12,12 @@ from core.seed import seed_all
 def load_settings():
     """Copy [ai], [staff], [email] and [database] values from .streamlit/secrets.toml into env vars
     ([database] url becomes DATABASE_URL). core/ code reads env only, so it also works in tests.
-    A sub-table such as [staff.passcodes] is stored as JSON (STAFF_PASSCODES)."""
+    Sub-tables such as [staff.passcodes] are skipped: passcode_ok() reads them itself."""
     try:
         for section in ("ai", "staff", "email", "database"):
             for key, value in st.secrets.get(section, {}).items():
-                text = json.dumps(dict(value)) if hasattr(value, "items") else str(value)
-                os.environ.setdefault(f"{section.upper()}_{key.upper()}", text)
+                if not hasattr(value, "items"):
+                    os.environ.setdefault(f"{section.upper()}_{key.upper()}", str(value))
     except Exception:
         pass  # no secrets file: AI offline, staff page locked
 
@@ -50,9 +49,10 @@ def start():
 
 def passcode_ok(name, entered):
     """Each staff member has their own passcode in [staff.passcodes] ("Name" = "passcode").
-    A name with no passcode set cannot log in."""
+    A name with no passcode set cannot log in. Read from st.secrets on every login (not copied to
+    env once), so a passcode changed in Secrets works without restarting the app."""
     try:
-        expected = str(json.loads(os.environ.get("STAFF_PASSCODES") or "{}").get(name, ""))
-    except (ValueError, AttributeError):
-        expected = ""  # broken setting: nobody gets in
+        expected = str(st.secrets["staff"]["passcodes"].get(name, ""))
+    except Exception:
+        expected = ""  # no passcodes set, or a broken setting: nobody gets in
     return bool(expected) and hmac.compare_digest(entered.encode(), expected.encode())
