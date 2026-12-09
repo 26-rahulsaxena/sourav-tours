@@ -1,11 +1,9 @@
 """Staff dashboard: KPIs, inbox and case view. Each staff member logs in with their own passcode. Open at /staff.
 Looks like the website: white cards on a blue sky (see staff_ui.py)."""
 
-import base64
-from pathlib import Path
-
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 import staff_ui as ui
 from common import passcode_ok, start
@@ -29,10 +27,11 @@ WEBSITE = "https://26-rahulsaxena.github.io/sourav-tours-site/"  # the live webs
 
 # ---------- Passcode ----------
 if not ss.get("staff_name"):
-    # Website hero look: the globe turned to India fills the page behind the login card
-    globe = base64.b64encode((Path(__file__).resolve().parent.parent / "assets" / "staff-globe.svg").read_bytes()).decode()
-    st.html(f"<style>.stApp {{ background: #050B1F url('data:image/svg+xml;base64,{globe}') left center / cover "
-            "no-repeat fixed; }</style>")
+    # Website hero look: the website's turning globe fills the page behind the login card
+    st.html("<style>.st-key-login-globe iframe { position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; z-index: 0; }"
+            ".st-key-card-login { position: relative; z-index: 1; } .stAppHeader { z-index: 2; }</style>")
+    with st.container(key="login-globe"):
+        components.html(ui.globe_page(), height=1)
     _, mid = st.columns([1.7, 1], gap="large", vertical_alignment="center")
     with mid:
         st.space("large")

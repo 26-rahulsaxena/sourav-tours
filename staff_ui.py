@@ -6,7 +6,9 @@ settings cannot do (a sky background behind white cards). Cards are keyed contai
 (key="card-...") and the CSS targets their .st-key-card-* classes.
 """
 
+import re
 from html import escape
+from pathlib import Path
 
 import streamlit as st
 
@@ -76,3 +78,35 @@ def nav_bar(subtitle):
     with bar:
         st.markdown(f"**Sourav Tours & Travels**  \n:gray[{subtitle}]")
     return bar.container(horizontal=True, vertical_alignment="center", width="content")
+
+
+_WEB = Path(__file__).resolve().parent / "website"
+
+
+@st.cache_data
+def globe_page():
+    """The website's hero globe (website/globe.js, its markup, CSS, fares rows and map) as one page, for an
+    iframe behind the staff login. Read from the website files, so it changes when the website does."""
+    index = (_WEB / "index.html").read_text(encoding="utf-8")
+    css = (_WEB / "style.css").read_text(encoding="utf-8")
+    start, hint = index.index('<div class="globe-stage"'), index.index('<p class="globe-hint">')
+    # Wide picture: India fills the left, the login card sits on the ocean to the right
+    stage = index[start:hint].replace('viewBox="0 0 800 800"', 'viewBox="0 -20 1500 840" preserveAspectRatio="xMinYMid slice"') + "</div>"
+    rows = "".join(re.findall(r"<tr data-vehicle=.*?</tr>", index))  # globe.js reads the vehicles from these
+    globe_css = css[css.index("#globe {"):css.index("\n", css.index("@media (prefers-reduced-motion: reduce) { #globe"))]
+    d3 = "".join(re.findall(r'<script src="https://cdn\.jsdelivr\.net/[^>]*></script>', index))
+    world = (_WEB / "world.json").read_text(encoding="utf-8")
+    js = (_WEB / "globe.js").read_text(encoding="utf-8")
+    assert stage and rows and d3, "website globe markup not found"
+    return f"""<style>:root {{ --ink: #0B1B3F; }} html, body {{ margin: 0; height: 100%; overflow: hidden; font-family: Inter, sans-serif;
+  background: radial-gradient(1000px 800px at 30% 55%, #142C6B 0%, #0A1638 50%, #050B1F 100%); }}
+{globe_css}
+.globe-stage {{ position: fixed; inset: 0; }} #globe {{ width: 100vw; height: 100vh; max-height: none; }}
+.globe-zoom {{ display: none; }} #globe .car {{ cursor: default; }}</style>
+{stage}<table hidden>{rows}</table>{d3}
+<script>
+const WORLD = {world};
+window.fetch = async () => ({{ ok: true, json: async () => WORLD }}); // globe.js loads world.json; here it is inline
+function openChat() {{}} // booking from a car is a website thing
+</script>
+<script>{js}</script>"""
