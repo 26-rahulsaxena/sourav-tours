@@ -1,6 +1,8 @@
 """Staff dashboard: KPIs, inbox and case view. Each staff member logs in with their own passcode. Open at /staff.
 Looks like the website: white cards on a blue sky (see staff_ui.py)."""
 
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
@@ -26,7 +28,12 @@ WEBSITE = "https://26-rahulsaxena.github.io/sourav-tours-site/"  # the live webs
 
 # ---------- Passcode ----------
 if not ss.get("staff_name"):
-    _, mid, _ = st.columns([1, 1.1, 1])
+    # Website hero look: night space, the globe turned to India beside the login card (hidden on phones)
+    st.html("<style>.stApp { background: radial-gradient(1000px 800px at 30% 55%, #142C6B 0%, #0A1638 50%, #050B1F 100%) fixed; }"
+            "@media (max-width: 640px) { .st-key-login-globe { display: none; } }</style>")
+    globe, mid = st.columns([1.3, 1], gap="large", vertical_alignment="center")
+    with globe.container(key="login-globe"):
+        st.image(str(Path(__file__).resolve().parent.parent / "assets" / "staff-globe.svg"), width="stretch")
     with mid:
         st.space("large")
         with ui.card("login"):
