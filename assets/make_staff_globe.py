@@ -10,9 +10,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 WORLD = HERE.parent / "website" / "world.json"
-OUT = HERE / "staff-globe.svg"
+OUT = HERE / "staff-globe.svg"  # wide (1500x840): India on the left, ocean behind the login card
 
-LON0, LAT0, R, CX, CY = 80, 18, 330, 400, 400  # whole earth turned to India
+LON0, LAT0, R, CX, CY = 80, -2, 1500, 400, 1010  # globe.js FOCUS: India big, filling the picture
 DELHI = (77.21, 28.61)
 ENDS = [(76.6, 32.2), (72.6, 26.4), (73.0, 19.1), (77.6, 13.0), (76.9, 9.2), (88.3, 22.6), (91.7, 26.2),
         (81.8, 21.3), (85.8, 20.3)]  # same unnamed points as globe.js
@@ -74,7 +74,7 @@ def great_circle(a, b, n=40):
 
 def car(color, van, x, y, angle):
     L, W = (32, 14) if van else (24, 12)
-    return (f'<g transform="translate({x:.1f} {y:.1f}) rotate({angle:.1f}) scale(.55)">'
+    return (f'<g transform="translate({x:.1f} {y:.1f}) rotate({angle:.1f})">'
             f'<rect x="{-L / 2}" y="{-W / 2}" width="{L}" height="{W}" rx="4" fill="{color}" stroke="rgba(11,27,63,.6)"/>'
             f'<rect x="{L / 2 - 9}" y="{-W / 2 + 2}" width="4" height="{W - 4}" rx="1.5" fill="#0B1B3F" opacity=".75"/>'
             f'<rect x="{-L / 2 + 3}" y="{-W / 2 + 2}" width="3" height="{W - 4}" rx="1.5" fill="#0B1B3F" opacity=".55"/></g>')
@@ -112,7 +112,7 @@ def main():
     dx, dy, _ = project(*DELHI)
     disc = f"M{CX - R},{CY}a{R},{R} 0 1,0 {2 * R},0a{R},{R} 0 1,0 {-2 * R},0Z"
 
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Globe turned to India, with routes and cars from Delhi">
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -20 1500 840" preserveAspectRatio="xMinYMid slice" role="img" aria-label="Globe turned to India, with routes and cars from Delhi">
 <title>Globe turned to India, with routes and cars from Delhi</title>
 <defs>
 <radialGradient id="o" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#2563EB"/><stop offset=".6" stop-color="#1E3A8A"/><stop offset="1" stop-color="#0B1B3F"/></radialGradient>

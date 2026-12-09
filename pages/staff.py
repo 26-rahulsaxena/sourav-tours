@@ -1,6 +1,7 @@
 """Staff dashboard: KPIs, inbox and case view. Each staff member logs in with their own passcode. Open at /staff.
 Looks like the website: white cards on a blue sky (see staff_ui.py)."""
 
+import base64
 from pathlib import Path
 
 import pandas as pd
@@ -28,12 +29,11 @@ WEBSITE = "https://26-rahulsaxena.github.io/sourav-tours-site/"  # the live webs
 
 # ---------- Passcode ----------
 if not ss.get("staff_name"):
-    # Website hero look: night space, the globe turned to India beside the login card (hidden on phones)
-    st.html("<style>.stApp { background: radial-gradient(1000px 800px at 30% 55%, #142C6B 0%, #0A1638 50%, #050B1F 100%) fixed; }"
-            "@media (max-width: 640px) { .st-key-login-globe { display: none; } }</style>")
-    globe, mid = st.columns([1.3, 1], gap="large", vertical_alignment="center")
-    with globe.container(key="login-globe"):
-        st.image(str(Path(__file__).resolve().parent.parent / "assets" / "staff-globe.svg"), width="stretch")
+    # Website hero look: the globe turned to India fills the page behind the login card
+    globe = base64.b64encode((Path(__file__).resolve().parent.parent / "assets" / "staff-globe.svg").read_bytes()).decode()
+    st.html(f"<style>.stApp {{ background: #050B1F url('data:image/svg+xml;base64,{globe}') left center / cover "
+            "no-repeat fixed; }</style>")
+    _, mid = st.columns([1.7, 1], gap="large", vertical_alignment="center")
     with mid:
         st.space("large")
         with ui.card("login"):
