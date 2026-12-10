@@ -60,6 +60,16 @@ def test_customer_reply_moves_waiting_to_in_progress(conn):
     assert conn.execute("SELECT status FROM cases WHERE case_id=?", (case_id,)).fetchone()[0] == "In Progress"
 
 
+def test_chat_message_after_handoff_moves_waiting_to_in_progress(conn):
+    state = bot.new_state()
+    bot.handle_message(conn, state, "please call me", NOW)
+    bot.submit_form(conn, state, {"mobile": "9876543210", "consent": True}, NOW)
+    case_id = conn.execute("SELECT case_id FROM cases WHERE reference = ?", (state["reference"],)).fetchone()[0]
+    S.send_reply(conn, case_id, "Which date?", 1, "Staff A", NOW)
+    bot.handle_message(conn, state, "10 December", NOW + timedelta(hours=1))
+    assert conn.execute("SELECT status FROM cases WHERE case_id=?", (case_id,)).fetchone()[0] == "In Progress"
+
+
 def test_customer_reply_limits(conn):
     case_id = new_case(conn)
     assert "500" in ticket.customer_reply(conn, case_id, "x" * 501, [], NOW)

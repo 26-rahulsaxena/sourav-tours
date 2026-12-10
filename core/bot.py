@@ -6,7 +6,7 @@ No Streamlit here, so everything can be tested with pytest.
 
 from datetime import date
 
-from core import ai, cases, faq, routing, rules
+from core import ai, cases, faq, routing, rules, staff
 from core.chat_fare import DISTANCES, fare_reply, seats_reply
 
 HELP_HINT = "You can ask me about our vehicles, fares, booking, payment or cancellation."
@@ -147,10 +147,10 @@ def _decide(conn, state, text):
         state["prefill"].update(result["fields"])
         return f"{seats}\n\n{_start_handoff(conn, state, BOOKING_TRIGGER)}"
 
-    row = faq.match(conn, text)
-    if row:
+    rows = faq.match_parts(conn, text)
+    if rows:
         state["unknown_count"] = 0
-        return row["answer"]
+        return "\n\n".join(r["answer"] for r in rows)
 
     try:
         result = ai.classify(text)
@@ -199,6 +199,9 @@ def handle_message(conn, state, text, now=None):
 
     # Case already with staff: the bot only shares the reference and reply time.
     if state["reference"]:
+        case = conn.execute("SELECT case_id FROM cases WHERE reference = ?", (state["reference"],)).fetchone()
+        if case:
+            staff.customer_answered(conn, case["case_id"], text, now)
         return [_reply(conn, state, f"Your message is added to {state['reference']}. "
                                     f"{cases.reply_time_text(now)}", now)]
 
@@ -242,6 +245,5 @@ def submit_form(conn, state, form, now=None):
     if h["case_type"] == "Booking":
         text = f"Your enquiry is recorded. Our team will contact you. Reference: {ref}."
     else:
-        text = (f"Aapki query team ko bhej di gayi hai. Reference: {ref}. "
-                f"Aap is page par wapas aakar reply dekh sakte hain.")
+        text = f"Your query is sent to our team. Reference: {ref}."
     return [], [_reply(conn, state, f"{text} {cases.reply_time_text(now)}", now)]

@@ -100,6 +100,17 @@ def public_thread(conn, case_id):
 
 # ---------- Actions ----------
 
+def customer_answered(conn, case_id, text, now):
+    """Log a customer message on a case (chat or ticket page). A waiting or resolved case goes back to staff."""
+    case = _case(conn, case_id)
+    with conn:
+        _log(conn, case_id, "customer_reply", None, text[:100], "customer", now)
+        if case["status"] in ("Waiting for Customer", "Resolved"):
+            conn.execute("UPDATE cases SET status = 'In Progress', resolved_at = NULL WHERE case_id = ?",
+                         (case_id,))
+            _log(conn, case_id, "status", case["status"], "In Progress", "customer", now)
+
+
 def send_reply(conn, case_id, text, staff_id, staff_name, now):
     """Save a staff reply to the customer. Status moves to Waiting for Customer.
     The reply always goes on the ticket page. If the customer gave an email, it is also emailed.

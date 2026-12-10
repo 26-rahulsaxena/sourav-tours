@@ -41,6 +41,16 @@ def test_T7_cancel(conn):
     assert "token payment is fully refundable" in reply
 
 
+def test_night_charge_question_gets_charges_answer(conn):
+    for q in ("night me travel ka extra lagta hai?", "raat ko travel ka extra lagta hai?"):
+        assert "Night charges" in say(conn, bot.new_state(), q)
+
+
+def test_two_part_question_gets_both_answers(conn):
+    reply = say(conn, bot.new_state(), "Advance kitna dena hoga aur cancel karne pe refund milega?")
+    assert "20% of the total booking amount" in reply and "fully refundable" in reply
+
+
 def test_T13_hinglish_fare(conn):
     reply = say(conn, bot.new_state(), "Innova ka 600 km ka kitna lagega?")
     assert "Rs 13,200" in reply and "indicative base fare" in reply

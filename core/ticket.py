@@ -44,11 +44,5 @@ def customer_reply(conn, case_id, text, sent_at, now):
     if case["status"] == "Closed":
         return "This case is closed. Please start a new chat or call us."
     cases.add_message(conn, case["conversation_id"], "customer", text, now)
-    with conn:
-        S._log(conn, case_id, "customer_reply", None, text[:100], "customer", now)
-        # The customer answered, so the case is back with staff.
-        if case["status"] in ("Waiting for Customer", "Resolved"):
-            conn.execute("UPDATE cases SET status = 'In Progress', resolved_at = NULL WHERE case_id = ?",
-                         (case_id,))
-            S._log(conn, case_id, "status", case["status"], "In Progress", "customer", now)
+    S.customer_answered(conn, case_id, text, now)
     return None

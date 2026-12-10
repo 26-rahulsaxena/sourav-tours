@@ -9,6 +9,8 @@ SYNONYMS = {
     "bhugtan": "payment method", "kaise pay": "payment method",
     "baaki paise": "remaining", "baki amount": "remaining",
     "toll tax": "toll", "kahan se": "from", "kahan tak": "where",
+    # "night me travel ka extra..." must beat the "where can I travel" entry
+    "raat": "night", "night": "extra hour",  # order matters: "raat" adds "night", which then adds "extra hour"
 }
 
 
@@ -31,6 +33,16 @@ def match(conn, text):
         if score > best_score:
             best, best_score = row, score
     return best
+
+
+def match_parts(conn, text):
+    """Best FAQ row for each part of "advance kitna aur refund milega?": at most 2, no repeats."""
+    rows = []
+    for part in re.split(r"\b(?:aur|and)\b|[?;]", text, flags=re.IGNORECASE):
+        row = match(conn, part)
+        if row and all(r["faq_id"] != row["faq_id"] for r in rows):
+            rows.append(row)
+    return rows[:2]
 
 
 def answer_for(conn, question):
