@@ -70,3 +70,38 @@ def test_chat_page_runs(tmp_path, monkeypatch):
     send.click().run()
     assert not app.exception
     assert "STS-0001" in app.chat_message[-1].markdown[0].value
+
+
+def test_answer_unknown_and_offline(online, monkeypatch):
+    import requests
+    monkeypatch.setattr(requests, "post", lambda *a, **k: FakeResponse("UNKNOWN"))
+    assert ai.answer("Do you have wifi?", "- facts") is None
+    monkeypatch.setattr(requests, "post", lambda *a, **k: FakeResponse("Urbania seats 16."))
+    assert ai.answer("Biggest vehicle?", "- facts") == "Urbania seats 16."
+    monkeypatch.setenv("AI_PROVIDER", "offline")
+    assert ai.answer("Biggest vehicle?", "- facts") is None
+
+
+def test_staff_reply_appears_in_chat_without_refresh(tmp_path, monkeypatch):
+    import streamlit as st
+    from streamlit.testing.v1 import AppTest
+    import core.db
+    from core import cases
+
+    st.cache_resource.clear()  # so the page creates tables in this test's database
+    monkeypatch.setattr(core.db, "DB_PATH", tmp_path / "test.db")
+    monkeypatch.setenv("AI_PROVIDER", "offline")
+    app = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py")).run()
+    app.chat_input[0].set_value("Please call me").run()
+    app.text_input[1].set_value("9876543210")
+    app.checkbox[0].check()
+    next(b for b in app.button if b.label == "Send to our team").click().run()
+
+    db = core.db.get_conn()
+    conv = db.execute("SELECT conversation_id FROM cases").fetchone()[0]
+    cases.add_message(db, conv, "staff", "We will call you at 5 PM.", cases.now_ist())
+    cases.add_message(db, conv, "staff", "secret note", cases.now_ist(), internal=1)
+    app.run()  # what the 5-second fragment does
+    texts = [m.markdown[0].value for m in app.chat_message]
+    assert any("We will call you at 5 PM." in t for t in texts)
+    assert not any("secret note" in t for t in texts)

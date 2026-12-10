@@ -237,6 +237,32 @@ with actions:  # everyday actions at the top, so a case can be handled without s
             "Mark resolved", type="primary", icon=":material/task_alt:"):
         run(S.set_status, case_id, "Resolved", me["name"], now, ok="Case resolved.")
 
+@st.fragment(run_every="5s")
+def conversation(case_id):
+    """Re-reads the thread every 5 seconds, so new customer messages show without a page refresh."""
+    try:
+        messages = S.case_detail(conn, case_id)[2]
+    except S.ActionError:  # deleted by someone else meanwhile
+        st.rerun(scope="app")
+    with st.container(height=420, autoscroll=True):
+        for m in messages:
+            if m["sender"] == "customer":
+                with st.chat_message("user", avatar=":material/person:"):
+                    st.write(m["text"])
+                    st.caption(m["created_at"])
+            elif m["sender"] == "bot":
+                with st.chat_message("assistant", avatar=":material/smart_toy:"):
+                    st.write(m["text"])
+            elif m["internal"]:
+                with st.chat_message("note", avatar=":material/sticky_note_2:"):
+                    st.warning(m["text"], title=f"Internal note by {m['staff_name']}")
+                    st.caption(m["created_at"])
+            else:
+                with st.chat_message("staff", avatar=":material/support_agent:"):
+                    st.success(m["text"])
+                    st.caption(f"Reply by {m['staff_name']} · {m['created_at']}")
+
+
 left, centre, right = st.columns([1, 2, 1.3], gap="medium")
 
 with left:
@@ -276,23 +302,7 @@ with left:
 with centre:
     with ui.card("conversation"):
         ui.card_title(":material/forum: Conversation")
-        with st.container(height=420, autoscroll=True):
-            for m in messages:
-                if m["sender"] == "customer":
-                    with st.chat_message("user", avatar=":material/person:"):
-                        st.write(m["text"])
-                        st.caption(m["created_at"])
-                elif m["sender"] == "bot":
-                    with st.chat_message("assistant", avatar=":material/smart_toy:"):
-                        st.write(m["text"])
-                elif m["internal"]:
-                    with st.chat_message("note", avatar=":material/sticky_note_2:"):
-                        st.warning(m["text"], title=f"Internal note by {m['staff_name']}")
-                        st.caption(m["created_at"])
-                else:
-                    with st.chat_message("staff", avatar=":material/support_agent:"):
-                        st.success(m["text"])
-                        st.caption(f"Reply by {m['staff_name']} · {m['created_at']}")
+        conversation(case_id)
 
     with ui.card("reply"):
         reply_tab, note_tab = st.tabs([":material/send: Reply to customer", ":material/sticky_note_2: Internal note"])

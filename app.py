@@ -42,7 +42,7 @@ if not widget:
                "souravtours@hotmail.com")
     with st.sidebar:
         if st.button("Start a new chat", icon=":material/add_comment:"):
-            for k in ("chat", "history", "rated"):
+            for k in ("chat", "history", "rated", "seen_staff"):
                 st.session_state.pop(k, None)
             st.rerun()
         st.divider()
@@ -52,7 +52,7 @@ if not widget:
 
 # ---------- Chat history ----------
 for i, item in enumerate(history):
-    with st.chat_message(item["role"]):
+    with st.chat_message(item["role"], avatar=":material/support_agent:" if item["role"] == "staff" else None):
         st.markdown(item["text"])
         if item["role"] == "assistant" and item["id"]:
             rating = st.feedback("thumbs", key=f"fb_{item['id']}")
@@ -60,6 +60,21 @@ for i, item in enumerate(history):
                 cases.save_feedback(conn, item["id"], "up" if rating == 1 else "down", cases.now_ist())
                 st.session_state.rated.add(item["id"])
 
+
+@st.fragment(run_every="5s")
+def watch_staff_replies():
+    """Once a case exists, staff replies show up in this chat by themselves (checked every 5 seconds)."""
+    seen = st.session_state.setdefault("seen_staff", set())  # staff reply message_ids already shown
+    new = [m for m in cases.staff_replies(conn, state["conversation_id"]) if m["message_id"] not in seen]
+    for m in new:
+        seen.add(m["message_id"])
+        history.append({"role": "staff", "text": f"**Sourav Tours team:** {m['text']}", "id": None})
+    if new:
+        st.rerun(scope="app")  # redraw the whole chat so the reply sits in order
+
+
+if state["reference"]:
+    watch_staff_replies()
 
 # ---------- Forms (shown after a handoff) ----------
 def consent_box():

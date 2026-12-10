@@ -151,6 +151,12 @@ def customer_texts(conn, conversation_id):
     return [r["text"] for r in rows]
 
 
+def staff_replies(conn, conversation_id):
+    """Staff replies the customer may see (never internal notes), for the live chat page."""
+    return conn.execute("SELECT message_id, text FROM messages WHERE conversation_id = ? AND sender = 'staff' "
+                        "AND internal = 0 ORDER BY message_id", (conversation_id,)).fetchall()
+
+
 def has_open_case(conn, mobile):
     """True if this mobile already has a case that is not Resolved or Closed (duplicate flag)."""
     if not mobile:

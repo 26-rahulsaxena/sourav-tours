@@ -239,3 +239,49 @@ def test_bot_never_says_booking_confirmed(conn):
     _, done = bot.submit_form(conn, state, booking_form(), DAY)
     for text in replies + [done[0]["text"]]:
         assert "booking is confirmed" not in text.lower()
+
+
+# ---------- Group size and AI answers ----------
+
+def test_group_size_answered_without_staff(conn):
+    state = bot.new_state()
+    reply = say(conn, state, "12 member ke liye vehicle")
+    assert "Tempo Traveller" in reply and "Urbania" in reply and "Ertiga" not in reply
+    assert state["form"] is None
+
+
+def test_group_size_too_big_suggests_two_vehicles(conn):
+    assert "more than one vehicle" in say(conn, bot.new_state(), "20 log hain")
+
+
+def test_group_size_shown_before_booking_form(conn):
+    state = bot.new_state()
+    reply = say(conn, state, "12 log ke liye gaadi chahiye")
+    assert "Tempo Traveller" in reply and state["form"] == "booking"
+
+
+def test_ai_answers_general_question(conn, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(ai, "answer", lambda q, facts: seen.update(facts=facts) or "Yes, all vehicles have AC.")
+    state = bot.new_state()
+    assert say(conn, state, "Are pets allowed?") == "Yes, all vehicles have AC."
+    assert "Urbania" in seen["facts"] and state["form"] is None and state["unknown_count"] == 0
+
+
+def test_ai_unsure_falls_back(conn, monkeypatch):
+    monkeypatch.setattr(ai, "answer", lambda q, facts: None)
+    assert "didn't understand" in say(conn, bot.new_state(), "asdf qwerty")
+
+
+def test_group_size_with_trip_also_opens_booking_form(conn, monkeypatch):
+    monkeypatch.setattr(ai, "classify", lambda t: {"intent": "booking", "fields": {"destination": "Agra"}})
+    state = bot.new_state()
+    reply = say(conn, state, "Mujhe Agra jaana hai, 5 log hain")
+    assert "Ertiga" in reply and "Tempo Traveller" not in reply and state["form"] == "booking"
+    assert state["prefill"]["destination"] == "Agra"
+
+
+def test_group_size_question_alone_stays_in_chat(conn, monkeypatch):
+    monkeypatch.setattr(ai, "classify", lambda t: {"intent": "booking", "fields": {"passengers": 12}})
+    state = bot.new_state()
+    assert "Tempo Traveller" in say(conn, state, "12 member ke liye vehicle") and state["form"] is None

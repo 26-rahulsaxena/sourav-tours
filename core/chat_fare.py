@@ -29,6 +29,32 @@ def find_vehicle(conn, text):
     return None, None
 
 
+GROUP = (r"\b(\d{1,3})\s*(?:members?|people|persons?|pax|passengers?|log|logo|logon|adults?|jan|"
+         r"seater|seats?|sawari|sawariyan|guests?|travell?ers?)\b")
+
+
+def seats_reply(conn, text):
+    """'12 log ke liye gaadi' -> which vehicles seat that many. None if no group size is given."""
+    m = re.search(GROUP, text.lower())
+    if not m or int(m.group(1)) < 1:
+        return None
+    n = int(m.group(1))
+    rows = conn.execute("SELECT name, passengers, standard_rate FROM vehicles WHERE active = 1").fetchall()
+    # passengers is text such as "12 or 16": the largest number is the most it seats
+    fits = sorted((max(map(int, re.findall(r"\d+", r["passengers"]))), r["standard_rate"], r["name"], r["passengers"])
+                  for r in rows)
+    ok = [f for f in fits if f[0] >= n]
+    # Skip much bigger vehicles (no 12-seater for 5 people), but always keep the smallest that fits
+    ok = [f for f in ok if f[0] < 2 * n or f[0] == ok[0][0]]
+    if not ok:
+        big = fits[-1]
+        return (f"Our biggest vehicle, {big[2]}, seats up to {big[0]} passengers. For {n} passengers you can "
+                f"book more than one vehicle, and our team will plan it with you.")
+    names = [f"{name} ({seats} passengers, Rs {rate}/km)" for _, rate, name, seats in ok]
+    return (f"For {n} passengers you can choose: " + ", ".join(names) + ". All come with a chauffeur; "
+            f"the driver is not counted in these seats.")
+
+
 def find_km(text):
     return [int(n.replace(",", "")) for n in re.findall(KM, text.lower())]
 

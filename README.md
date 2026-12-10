@@ -37,10 +37,15 @@ AI: Groq works as `provider = "openai_compatible"`, `base_url = "https://api.gro
 1. Length (max 500) and rate limit (20 per 10 minutes) checks
 2. If a case already exists: message is added to it, bot repeats the reference
 3. Rules (core/rules.py): greeting, self-drive, then handoff triggers
-4. Fare estimate (core/chat_fare.py, maths in core/fare.py)
+4. Fare estimate (core/chat_fare.py, maths in core/fare.py); group size ("12 log ke liye") lists the vehicles
+   that fit, also in front of a booking form
 5. FAQ match (core/faq.py)
-6. AI intent (core/ai.py), only if nothing above matched
+6. AI intent (core/ai.py), only if nothing above matched; for general questions the AI answers from the
+   vehicles and FAQ tables only, or says UNKNOWN
 7. Not understood twice: hand over to staff
+
+Live updates: the staff case view, the customer chat (after a case exists) and the ticket page re-read
+messages every 5 seconds, so replies show without a refresh.
 
 A case (STS-0001) is created only after the form is sent with consent ticked and a mobile or email.
 

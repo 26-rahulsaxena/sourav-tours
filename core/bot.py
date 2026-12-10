@@ -1,12 +1,13 @@
 """Chat brain. Order for every message:
-  length and rate checks -> open case? -> rules (handoff triggers) -> fare -> FAQ -> AI -> not understood.
+  length and rate checks -> open case? -> rules (handoff triggers) -> fare -> group size -> FAQ
+  -> AI (intent, then an answer from the business facts) -> not understood.
 No Streamlit here, so everything can be tested with pytest.
 """
 
 from datetime import date
 
 from core import ai, cases, faq, routing, rules
-from core.chat_fare import fare_reply
+from core.chat_fare import fare_reply, seats_reply
 
 HELP_HINT = "You can ask me about our vehicles, fares, booking, payment or cancellation."
 # The opening and the reply to "hi" never ask for personal details. Contact and trip details are
@@ -27,6 +28,8 @@ HANDOFF_INTRO = {
     "Not understood twice": "Sorry, I could not understand. I'll pass your message to our team.",
     "System error": "Sorry, something went wrong on our side. I'll pass your message to our team.",
 }
+
+BOOKING_TRIGGER = {"case_type": "Booking", "reason": "Booking enquiry", "high": False}
 
 
 def new_state():
@@ -92,6 +95,16 @@ def prefill_from_link(params, vehicles, today):
     return out
 
 
+def _facts(conn):
+    """Business facts the AI may answer from: vehicles and the FAQ answers (all from the database)."""
+    lines = [f"- {v['name']}: {v['passengers']} passengers (driver not counted), Rs {v['standard_rate']}/km, "
+             f"Rs {v['beyond_rate']}/km beyond the agreed km"
+             for v in conn.execute("SELECT * FROM vehicles WHERE active = 1 ORDER BY vehicle_id")]
+    lines += [f"- Q: {f['question']} A: {f['answer']}"
+              for f in conn.execute("SELECT question, answer FROM faqs WHERE active = 1 ORDER BY faq_id")]
+    return "\n".join(lines)
+
+
 def _decide(conn, state, text):
     """Return the bot's answer text for one customer message."""
     if rules.is_greeting(text):
@@ -102,17 +115,33 @@ def _decide(conn, state, text):
         state["unknown_count"] = 0
         return faq.answer_for(conn, "Are self-drive rentals available?")
 
+    seats = seats_reply(conn, text)
     trigger = rules.check_handoff(text)
     if trigger:
         mobile = rules.mobile_in_text(text)
         if mobile:
             state["prefill"]["mobile"] = mobile
-        return _start_handoff(conn, state, trigger)
+        handoff = _start_handoff(conn, state, trigger)
+        # "12 log ke liye gaadi chahiye": answer which vehicles fit, then still show the booking form
+        return f"{seats}\n\n{handoff}" if seats and trigger["case_type"] == "Booking" else handoff
 
     answer = fare_reply(conn, text)
     if answer:
         state["unknown_count"] = 0
         return answer
+
+    if seats:
+        state["unknown_count"] = 0
+        # "Agra jaana hai, 5 log hain" (a place or date given) is also a booking: then the vehicles AND
+        # the booking form. "12 log ke liye gaadi?" alone is just a question.
+        try:
+            result = ai.classify(text)
+        except ai.AIError:
+            return seats
+        if result["intent"] != "booking" or not {"destination", "travel_date"} & result["fields"].keys():
+            return seats
+        state["prefill"].update(result["fields"])
+        return f"{seats}\n\n{_start_handoff(conn, state, BOOKING_TRIGGER)}"
 
     row = faq.match(conn, text)
     if row:
@@ -127,13 +156,18 @@ def _decide(conn, state, text):
 
     if result["intent"] == "booking":
         state["prefill"].update(result["fields"])
-        return _start_handoff(conn, state, {"case_type": "Booking", "reason": "Booking enquiry", "high": False})
+        return _start_handoff(conn, state, BOOKING_TRIGGER)
     if result["intent"] == "fare":
         state["unknown_count"] = 0
         return "Please tell me the vehicle and your agreed round-trip kilometres, for example \"Ertiga 300 km\"."
     if result["intent"] == "greeting":
         state["unknown_count"] = 0
         return f"You're welcome! {HELP_HINT}"
+    if result["intent"] in ("faq", "other"):
+        answer = ai.answer(text, _facts(conn))
+        if answer:
+            state["unknown_count"] = 0
+            return answer
 
     state["unknown_count"] += 1
     if state["unknown_count"] >= 2:

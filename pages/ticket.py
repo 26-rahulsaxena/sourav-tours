@@ -36,12 +36,23 @@ if case is None:  # deleted by the 60-day clean-up
     st.rerun()
 
 st.subheader(f"Ticket {case['reference']}")
-st.write(f"Status: **{case['status']}**")
-for m in S.public_thread(conn, case_id):
-    with st.chat_message("user" if m["sender"] == "customer" else "assistant",
-                         avatar=None if m["sender"] == "customer" else "🧑‍💼"):
-        st.write(m["text"])
-        st.caption(m["created_at"])
+
+
+@st.fragment(run_every="5s")
+def thread():
+    """Re-reads status and thread every 5 seconds, so staff replies show without a refresh."""
+    status = conn.execute("SELECT status FROM cases WHERE case_id = ?", (case_id,)).fetchone()
+    if status is None:
+        st.rerun(scope="app")
+    st.write(f"Status: **{status['status']}**")
+    for m in S.public_thread(conn, case_id):
+        with st.chat_message("user" if m["sender"] == "customer" else "assistant",
+                             avatar=None if m["sender"] == "customer" else "🧑‍💼"):
+            st.write(m["text"])
+            st.caption(m["created_at"])
+
+
+thread()
 
 if case["status"] == "Closed":
     st.info("This case is closed. For a new trip or question, please start a new chat.")

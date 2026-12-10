@@ -2,7 +2,8 @@
 
 The AI is used ONLY to:
   1. classify the intent of a message the rules did not catch, and pick out trip fields;
-  2. write a one-line summary of the conversation for staff.
+  2. write a one-line summary of the conversation for staff;
+  3. answer a general question from the business facts it is given (vehicles, FAQs), or say UNKNOWN.
 It never calculates fares and never confirms availability, price, booking or refund.
 
 Settings come from environment variables (app.py copies them from Streamlit secrets):
@@ -95,6 +96,29 @@ def classify(text):
     intent = data.get("intent") if data.get("intent") in INTENTS else "other"
     fields = data.get("fields") if isinstance(data.get("fields"), dict) else {}
     return {"intent": intent, "fields": {k: v for k, v in fields.items() if k in FIELDS and v}}
+
+
+ANSWER_PROMPT = """You answer customer questions for Sourav Tours & Travels, a chauffeur-driven
+vehicle rental business in Delhi. Use ONLY the facts below. Reply in the customer's language
+(English or Hinglish), in one to three short sentences.
+Never confirm availability, a booking, a final price or a refund, and never calculate a fare total.
+If the facts do not answer the question, reply with exactly: UNKNOWN
+
+Facts:
+{facts}"""
+
+
+def answer(question, facts):
+    """Answer a general question from the given facts. None when offline, unsure or failing,
+    so the bot falls back to its normal "not understood" path."""
+    cfg = _settings()
+    if cfg["provider"] != "openai_compatible" or not cfg["api_key"]:
+        return None
+    try:
+        reply = _chat(ANSWER_PROMPT.format(facts=facts), question, cfg).strip()
+    except AIError:
+        return None
+    return None if not reply or "UNKNOWN" in reply else reply[:1000]
 
 
 def summarise(customer_messages):
