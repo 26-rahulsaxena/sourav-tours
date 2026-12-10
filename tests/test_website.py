@@ -74,6 +74,7 @@ def test_prefill_from_link_checks_every_value():
     assert bad == {}
     assert prefill_from_link({"date": "not-a-date", "pax": "-3"}, names, today) == {}
     assert len(prefill_from_link({"dest": "x" * 500}, names, today)["destination"]) == 100
+    assert prefill_from_link({"from": " Karol Bagh "}, names, today) == {"pickup_location": "Karol Bagh"}
 
 
 def test_chat_widget_mode_hides_title_and_staff_login(tmp_path, monkeypatch):
@@ -143,3 +144,11 @@ def test_hero_globe_is_wired_up():
     world = json.loads((web / "world.json").read_text(encoding="utf-8"))
     assert any(f["id"] == "IND" for f in world["features"])
     assert "Natural Earth" in (web / "credits.html").read_text(encoding="utf-8")
+
+
+def test_distances_file_feeds_quote_panel():
+    import json
+    distances = json.loads((Path(__file__).resolve().parent.parent / "website" / "distances.json").read_text(encoding="utf-8"))
+    assert distances["Manali"]["km"] == 540 and distances["Delhi"]["km"] == 0
+    assert all(d["km"] > 0 and 8 < d["lat"] < 37 and 68 < d["lon"] < 98 for p, d in distances.items() if p != "Delhi")
+    assert 'id="quote"' in HTML and 'list="places"' in HTML and 'fetch("distances.json")' in JS

@@ -72,6 +72,7 @@ A case (STS-0001) is created only after the form is sent with consent ticked and
 | core/routing.py | auto-routing to the active staff member with fewest open cases, 2 working-hour and 24-hour reminders, after-hours queue (routed from 9 AM) |
 | core/reports.py, pages/summary.py | canned replies, summary metrics, feedback summary |
 | website/ | public website (index.html, style.css); chat.js opens the chatbot (app.py?embed=true&widget=1) in a panel |
+| website/distances.json | road km from Delhi + coordinates per place. "Get a quote" on the website and the chat bot both read it: base fare = km × rate (round trip = twice). Between two places other than Delhi the km is the straight line × 1.2, an estimate. The km are approximate: check and correct them here |
 | tests/ | 117 tests (one runs only with TEST_DATABASE_URL) |
 
 Business facts come only from `Sourav_Tours_and_Travels_Business_Document.docx`.

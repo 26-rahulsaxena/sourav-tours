@@ -285,3 +285,31 @@ def test_group_size_question_alone_stays_in_chat(conn, monkeypatch):
     monkeypatch.setattr(ai, "classify", lambda t: {"intent": "booking", "fields": {"passengers": 12}})
     state = bot.new_state()
     assert "Tempo Traveller" in say(conn, state, "12 member ke liye vehicle") and state["form"] is None
+
+
+# ---------- Fares by distance from Delhi ----------
+
+def test_fare_to_known_place_one_way_and_round_trip(conn):
+    reply = say(conn, bot.new_state(), "Delhi to Manali Tempo Traveller ka kitna lagega?")
+    assert "about 540 km" in reply and "Rs 16,200 one way" in reply and "Rs 32,400 round trip" in reply
+    assert "back to Delhi on your return day" in reply
+
+
+def test_fare_to_place_without_vehicle_lists_all(conn):
+    reply = say(conn, bot.new_state(), "Jaipur ka fare kitna hoga")
+    assert "Ertiga: Rs 4,480 one way" in reply and "Fortuner" in reply
+
+
+def test_unknown_place_still_asks_for_km(conn):
+    assert "agreed round-trip kilometres" in say(conn, bot.new_state(), "Ertiga fare to Timbuktu")
+
+
+def test_fare_between_two_places_uses_from_and_to(conn):
+    reply = say(conn, bot.new_state(), "Jaipur to Agra Ertiga fare")
+    assert reply.startswith("Jaipur to Agra is about 266 km") and "Rs 4,256 one way" in reply
+
+
+def test_round_trip_hint_for_booking_form():
+    from core.chat_fare import round_trip_hint
+    assert round_trip_hint("Manali") == "Delhi to Manali and back is about 1,080 km, plus sightseeing km there."
+    assert round_trip_hint("Timbuktu") == "" and round_trip_hint("") == ""

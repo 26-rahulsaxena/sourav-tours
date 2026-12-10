@@ -1,8 +1,15 @@
 """Turn a fare question in chat into an indicative estimate. Maths is done by fare.py."""
 
+import json
+import math
 import re
+from pathlib import Path
 
-from core.fare import format_rupees, indicative_estimate
+from core.fare import ADDITIONAL_CHARGES_NOTE, INDICATIVE_NOTE, base_fare, format_rupees, indicative_estimate
+
+# Per place: road km from Delhi (approximate) and coordinates. The website's "Get a quote" reads the same file.
+DISTANCES = json.loads((Path(__file__).resolve().parent.parent / "website" / "distances.json")
+                       .read_text(encoding="utf-8"))
 
 # Short names customers type -> vehicle name in the database. Checked in this order.
 ALIASES = [
@@ -55,6 +62,57 @@ def seats_reply(conn, text):
             f"the driver is not counted in these seats.")
 
 
+def places_in(text):
+    """Known places in the order they are written: "Jaipur to Agra" -> ["Jaipur", "Agra"]."""
+    t, found = text.lower(), []
+    for p in sorted(DISTANCES, key=len, reverse=True):
+        m = re.search(r"\b" + re.escape(p.lower()) + r"\b", t)
+        if m and not any(start <= m.start() < end for start, end, _ in found):
+            found.append((m.start(), m.end(), p))
+    return [p for _, _, p in sorted(found)]
+
+
+def road_km(a, b):
+    """Road km between two known places. Via Delhi the list's own road km is used."""
+    if a == "Delhi":
+        return DISTANCES[b]["km"]
+    if b == "Delhi":
+        return DISTANCES[a]["km"]
+    # shortcut: straight line x 1.2 (median road/straight ratio of the Delhi list), can be ~20% off in
+    # the hills. Upgrade: add real road km for popular pairs to distances.json.
+    p, q = DISTANCES[a], DISTANCES[b]
+    la1, la2, dlon = math.radians(p["lat"]), math.radians(q["lat"]), math.radians(q["lon"] - p["lon"])
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin(dlon / 2) ** 2
+    return round(2 * 6371 * math.asin(math.sqrt(h)) * 1.2)
+
+
+def place_reply(conn, text, vehicle):
+    """Average fare between two known places (from Delhi if only one is named), one way and round trip."""
+    found = places_in(text)
+    place = found[-1] if found else None
+    start = found[0] if len(found) > 1 else "Delhi"
+    if not place or place == start:
+        return None
+    km = road_km(start, place)
+    rows = conn.execute("SELECT name, standard_rate FROM vehicles WHERE active = 1 AND (? IS NULL OR name = ?) "
+                        "ORDER BY standard_rate", (vehicle, vehicle)).fetchall()
+    lines = [f"{start} to {place} is about {km} km one way. Average base fare:"]
+    lines += [f"- {r['name']}: {format_rupees(base_fare(km, r['standard_rate']))} one way, "
+              f"{format_rupees(base_fare(2 * km, r['standard_rate']))} round trip" for r in rows]
+    lines += ["", f"Round trip = {start} to {place}, your tour there, and back to {start} on your return day. "
+                  f"Sightseeing km at {place} are added. {ADDITIONAL_CHARGES_NOTE}", INDICATIVE_NOTE]
+    return "\n".join(lines)
+
+
+def round_trip_hint(destination):
+    """"Delhi to Manali and back is about 1,080 km, plus sightseeing km there." for a known place, else ""."""
+    found = places_in(destination or "")
+    place, start = (found[-1], found[0] if len(found) > 1 else "Delhi") if found else (None, None)
+    if not place or place == start:
+        return ""
+    return f"{start} to {place} and back is about {2 * road_km(start, place):,} km, plus sightseeing km there."
+
+
 def find_km(text):
     return [int(n.replace(",", "")) for n in re.findall(KM, text.lower())]
 
@@ -69,11 +127,13 @@ def fare_reply(conn, text):
         if kms and asks_fare:
             names = ", ".join(r["name"] for r in conn.execute("SELECT name FROM vehicles WHERE active = 1"))
             return f"Which vehicle would you like? We have {names}."
-        return None
+        return place_reply(conn, text, None) if asks_fare else None
 
     if not kms:
         if not asks_fare:
             return None
+        if answer := place_reply(conn, text, vehicle):
+            return answer
         v = conn.execute("SELECT * FROM vehicles WHERE name = ?", (vehicle,)).fetchone()
         return (f"{vehicle}: Rs {v['standard_rate']}/km, and Rs {v['beyond_rate']}/km beyond the "
                 f"agreed kilometres. Please tell me your agreed round-trip kilometres "

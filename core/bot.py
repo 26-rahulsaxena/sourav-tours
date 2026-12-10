@@ -7,7 +7,7 @@ No Streamlit here, so everything can be tested with pytest.
 from datetime import date
 
 from core import ai, cases, faq, routing, rules
-from core.chat_fare import fare_reply, seats_reply
+from core.chat_fare import DISTANCES, fare_reply, seats_reply
 
 HELP_HINT = "You can ask me about our vehicles, fares, booking, payment or cancellation."
 # The opening and the reply to "hi" never ask for personal details. Contact and trip details are
@@ -81,6 +81,9 @@ def prefill_from_link(params, vehicles, today):
     dest = (params.get("dest") or "").strip()[:100]
     if dest:
         out["destination"] = dest
+    pickup = (params.get("from") or "").strip()[:100]
+    if pickup:
+        out["pickup_location"] = pickup
     try:
         travel = date.fromisoformat(params.get("date") or "")
         if travel >= today:
@@ -96,10 +99,11 @@ def prefill_from_link(params, vehicles, today):
 
 
 def _facts(conn):
-    """Business facts the AI may answer from: vehicles and the FAQ answers (all from the database)."""
+    """Business facts the AI may answer from: vehicles, distances from Delhi and the FAQ answers."""
     lines = [f"- {v['name']}: {v['passengers']} passengers (driver not counted), Rs {v['standard_rate']}/km, "
              f"Rs {v['beyond_rate']}/km beyond the agreed km"
              for v in conn.execute("SELECT * FROM vehicles WHERE active = 1 ORDER BY vehicle_id")]
+    lines.append("- Approximate one-way road km from Delhi: " + ", ".join(f"{p} {d['km']}" for p, d in DISTANCES.items() if p != "Delhi"))
     lines += [f"- Q: {f['question']} A: {f['answer']}"
               for f in conn.execute("SELECT question, answer FROM faqs WHERE active = 1 ORDER BY faq_id")]
     return "\n".join(lines)

@@ -5,7 +5,7 @@ from datetime import date
 import streamlit as st
 
 from common import start
-from core import bot, cases
+from core import bot, cases, chat_fare
 
 st.set_page_config(page_title="Sourav Tours & Travels", page_icon="🚐")
 conn = start()
@@ -108,9 +108,14 @@ if state["form"] == "booking":
             passengers = st.number_input("Passengers", min_value=0, max_value=50, step=1, value=pre_pax)
             preferred_vehicle = st.selectbox("Preferred vehicle", vehicles, index=pre_vehicle,
                                              placeholder="No preference")
-            agreed_km = st.number_input("Agreed round-trip km (if known)", min_value=0, step=10)
+            # Round trip = pickup -> destination, the tour there, and back on the return day: all km together
+            trip_km = chat_fare.round_trip_hint(p.get("destination", ""))
+            agreed_km = st.number_input(
+                "Total km for the whole trip (if known)", min_value=0, step=10,
+                help="Round trip: from pickup to your destination, your tour there, and back on your return day, "
+                     "all together." + (f" {trip_km}" if trip_km else "") + " Leave 0 if you don't know; our team works it out.")
         consent = consent_box()
-        if st.form_submit_button("Send enquiry"):
+        if st.form_submit_button("Send enquiry", type="primary"):
             errors, replies = bot.submit_form(conn, state, {
                 "name": name, "mobile": mobile, "email": email, "destination": destination,
                 "travel_date": travel_date, "service_type": service_type,
@@ -134,7 +139,7 @@ elif state["form"] == "contact":
         email = st.text_input("Email")
         st.caption("Please give at least one: mobile or email.")
         consent = consent_box()
-        if st.form_submit_button("Send to our team"):
+        if st.form_submit_button("Send to our team", type="primary"):
             errors, replies = bot.submit_form(conn, state, {
                 "name": name, "mobile": mobile, "email": email, "consent": consent})
             show_errors(errors)
@@ -143,7 +148,7 @@ elif state["form"] == "contact":
                 st.rerun()
 
 elif not state["reference"]:
-    if st.button("Book a trip"):
+    if st.button("Book a trip", type="primary"):
         bot.open_booking_form(state)
         st.rerun()
 
