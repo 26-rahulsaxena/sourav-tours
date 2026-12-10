@@ -94,8 +94,9 @@ def place_reply(conn, text, vehicle):
     if not place or place == start:
         return None
     km = road_km(start, place)
-    rows = conn.execute("SELECT name, standard_rate FROM vehicles WHERE active = 1 AND (? IS NULL OR name = ?) "
-                        "ORDER BY standard_rate", (vehicle, vehicle)).fetchall()
+    # no "? IS NULL" here: Postgres cannot tell the type of an untyped NULL parameter
+    rows = [r for r in conn.execute("SELECT name, standard_rate FROM vehicles WHERE active = 1 ORDER BY standard_rate")
+            if vehicle is None or r["name"] == vehicle]
     lines = [f"{start} to {place} is about {km} km one way. Average base fare:"]
     lines += [f"- {r['name']}: {format_rupees(base_fare(km, r['standard_rate']))} one way, "
               f"{format_rupees(base_fare(2 * km, r['standard_rate']))} round trip" for r in rows]
